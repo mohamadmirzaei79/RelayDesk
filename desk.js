@@ -2,7 +2,7 @@ const byId = id => document.getElementById(id);
 const states = ['Investigating','Mitigating','Monitoring','Resolved'];
 const storageKey = 'relaydesk-demo-v1';
 const live = new URLSearchParams(location.search).get('mode') === 'live';
-let data = [], selected, screen = 'Queue';
+let data = [], selected;
 const esc = v => String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const badge = r => '<span class="chip sev'+Number(r.severity.slice(-1))+'">'+esc(r.severity)+'</span>';
 const when = v => new Date(v).toLocaleString('en-GB',{timeZone:'UTC',dateStyle:'medium',timeStyle:'short'})+' UTC';
@@ -34,8 +34,33 @@ function render(){
   }).join('');
   const record=visible.find(r=>r.id===selected);
   byId('detail').innerHTML=record?detail(record):'<p>Select a matching incident to view its timeline.</p>';
-  byId('report').innerHTML=[...opened].sort((a,b)=>a.owner.localeCompare(b.owner)).map(r=>'<div class="report"><div class="line">'+badge(r)+'<span class="id">'+esc(r.id)+' · '+esc(r.owner)+'</span></div><h3>'+esc(r.title)+'</h3><p>'+esc(r.state)+' · '+esc(r.events.at(-1).detail||r.events.at(-1).kind)+'</p></div>').join('')||'<p class="empty">No open incidents.</p>';
+  const handoff = openByOwner();
+  byId('report').innerHTML=handoff.map(r=>'<div class="report"><div class="line">'+badge(r)+'<span class="id">'+esc(r.id)+' · '+esc(r.owner)+'</span></div><h3>'+esc(r.title)+'</h3><p>'+esc(r.state)+' · '+esc(latestUpdate(r))+'</p></div>').join('')||'<p class="empty">No open incidents.</p>';
+  byId('downloadHandoff').disabled=!handoff.length;
 }
+function openByOwner(){
+  return data.filter(r=>r.state!=='Resolved').sort((a,b)=>a.owner.localeCompare(b.owner)||a.id.localeCompare(b.id));
+}
+function latestUpdate(record){
+  const event=record.events.at(-1);
+  return event?.detail||event?.kind||'No update recorded';
+}
+byId('downloadHandoff').onclick=()=>{
+  const stamp=new Date().toISOString();
+  const lines=['# Shift handoff','',live?'Connected workspace':'Browser-local demo',stamp,''];
+  const plain=value=>String(value??'').replace(/[\r\n]+/g,' ');
+  for(const r of openByOwner()){
+    const event=r.events.at(-1);
+    lines.push('## '+plain(r.id)+' · '+plain(r.title),'',
+      '- Owner: '+plain(r.owner),
+      '- Service: '+plain(r.service),
+      '- State: '+plain(r.severity)+' / '+plain(r.state),
+      '- Latest update'+(event?' ('+when(event.time)+')':'')+': '+plain(latestUpdate(r)),'');
+  }
+  const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/markdown;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='relaydesk-handoff-'+stamp.slice(0,10)+'.md';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function detail(r){
   const next=states[states.indexOf(r.state)+1];
   const facts=[['Owner',r.owner],['Service',r.service],['Issue reference',r.ticket]];
@@ -62,11 +87,12 @@ document.addEventListener('submit',async e=>{
 });
 byId('list').onclick=e=>{const item=e.target.closest('[data-id]');if(item){selected=item.dataset.id;render();byId('casefile').showModal();}};
 for(const tab of ['Queue','Handoff'])byId('nav'+tab).onclick=()=>{
-  screen=tab;const queue=tab==='Queue';byId('queue').hidden=!queue;byId('handoff').hidden=queue;
+  const queue=tab==='Queue';byId('queue').hidden=!queue;byId('handoff').hidden=queue;
   byId('title').textContent=byId('crumb').textContent=queue?'Incident desk':'Shift handoff';
   byId('subtitle').textContent=queue?'Triage service disruptions and keep the next shift informed.':'A briefing of open incidents, current owners and recent decisions.';
   for(const t of ['Queue','Handoff'])byId('nav'+t).setAttribute('aria-pressed',String(t===tab));
 };
 byId('search').oninput=render;byId('filter').onchange=render;
 byId('mode').textContent=live?'Connected API':'Browser-local demo';
+if(new URLSearchParams(location.search).get('view')==='handoff')byId('navHandoff').click();
 load().catch(e=>{byId('message').textContent=e.message;});
