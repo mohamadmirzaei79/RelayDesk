@@ -33,6 +33,11 @@ class Change(BaseModel):
     note: str = Field(default="", max_length=600)
 
 
+@app.get("/live")
+def live():
+    return {"live": True}
+
+
 @app.get("/ready")
 def ready():
     try:

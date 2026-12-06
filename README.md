@@ -16,6 +16,8 @@ The public desk ships with five fictional incidents. Changes stay in the visitor
 
 ## System design
 
+The Helm chart checks readiness through the gateway, API and SQL incident table. When a dependency goes offline, the gateway returns HTTP 503 at `/ready` and Kubernetes removes the pod from service. The gateway's `/healthz` and the API's `/live` check their own processes. Run `node --test test_gateway.mjs` with the Python requirements installed to exercise an incident write, stop the API and observe both gateway probes.
+
 | Component | Responsibility |
 | --- | --- |
 | Node.js gateway | Serves the operator UI, authenticates the local operator, forwards a bounded set of requests to FastAPI and times out stalled API calls. |

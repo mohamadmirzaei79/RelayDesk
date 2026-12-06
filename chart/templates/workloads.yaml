@@ -39,7 +39,11 @@ spec:
             - {name: API_URL, value: "http://{{ $.Release.Name }}-api:8000"}
           ports: [{name: http, containerPort: {{ ternary 8000 8080 (eq $role "api") }}}]
           readinessProbe:
-            httpGet: {path: {{ ternary "/ready" "/healthz" (eq $role "api") }}, port: http}
+            httpGet: {path: /ready, port: http}
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: {{ ternary "/live" "/healthz" (eq $role "api") }}, port: http}
+            timeoutSeconds: 3
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
           resources:
             requests: {cpu: 50m, memory: 100Mi}

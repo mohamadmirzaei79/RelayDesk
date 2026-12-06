@@ -28,12 +28,18 @@ test('operator submits a note through Node and reads the committed timeline',asy
       await delay(150);
     }
     const headers={Authorization:'Basic '+Buffer.from('operator:integration-only').toString('base64'),'Content-Type':'application/json'};
+    assert.equal((await fetch(url+'/ready')).status,200);
     assert.equal((await fetch(url+'/api/incidents')).status,401);
     const call=()=>fetch(url+'/api/incidents/INC-1042',{method:'POST',headers,body:JSON.stringify({version:1,note:'Canary traffic restored'})});
     assert.equal((await call()).status,200);
     assert.equal((await call()).status,409);
     const payload=await (await fetch(url+'/api/incidents',{headers})).json();
     assert.equal(payload.incidents[0].events.at(-1).detail,'Canary traffic restored');
+    const apiExit = once(children[0], 'exit');
+    children[0].kill();
+    await apiExit;
+    assert.equal((await fetch(url+'/ready')).status,503);
+    assert.equal((await fetch(url+'/healthz')).status,200);
   }finally{
     await Promise.all(children.map(async child=>{if(child.exitCode===null&&child.signalCode===null){const closed=once(child,'exit');child.kill();await closed;}}));
     await rm(folder,{recursive:true,force:true});

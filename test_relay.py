@@ -52,3 +52,11 @@ class DeskTests(unittest.TestCase):
     def test_observability(self):
         self.assertEqual(self.client.get("/ready").json(), {"ready": True})
         self.assertIn("relaydesk_incident_changes", self.client.get("/metrics").text)
+
+    def test_database_outage_only_changes_readiness(self):
+        from unittest.mock import patch
+        from django.db import OperationalError
+
+        with patch.object(Incident.objects, "exists", side_effect=OperationalError):
+            self.assertEqual(self.client.get("/ready").status_code, 503)
+            self.assertEqual(self.client.get("/live").status_code, 200)

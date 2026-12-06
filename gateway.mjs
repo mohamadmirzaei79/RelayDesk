@@ -9,6 +9,18 @@ const expected=Buffer.from('Basic '+Buffer.from('operator:'+token).toString('bas
 const server=http.createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/healthz'){res.writeHead(200).end('ok');return;}
+  if (path === '/ready') {
+    try {
+      const upstream = await fetch(process.env.API_URL + '/ready', {
+        signal: AbortSignal.timeout(2000),
+      });
+      await upstream.body?.cancel();
+      res.writeHead(upstream.ok ? 200 : 503).end();
+    } catch {
+      res.writeHead(503).end();
+    }
+    return;
+  }
   const supplied=Buffer.from(req.headers.authorization||'');
   if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected)){
     res.writeHead(401,{'WWW-Authenticate':'Basic realm="RelayDesk operators"'}).end();return;
