@@ -34,17 +34,24 @@ function render(){
   }).join('');
   const record=visible.find(r=>r.id===selected);
   byId('detail').innerHTML=record?detail(record):'<p>Select a matching incident to view its timeline.</p>';
+  const picker = byId('handoffOwner');
+  const previous = picker.value;
+  const owners = [...new Set(opened.map(r => r.owner))].sort();
+  picker.replaceChildren(new Option('All owners', ''), ...owners.map(owner => new Option(owner, owner)));
+  picker.value = owners.includes(previous) ? previous : '';
   const handoff = openByOwner();
   byId('report').innerHTML=handoff.map(r=>'<div class="report"><div class="line">'+badge(r)+'<span class="id">'+esc(r.id)+' · '+esc(r.owner)+'</span></div><h3>'+esc(r.title)+'</h3><p>'+esc(r.state)+' · '+esc(latestUpdate(r))+'</p></div>').join('')||'<p class="empty">No open incidents.</p>';
   byId('downloadHandoff').disabled=!handoff.length;
 }
 function openByOwner(){
-  return data.filter(r=>r.state!=='Resolved').sort((a,b)=>a.owner.localeCompare(b.owner)||a.id.localeCompare(b.id));
+  const owner = byId('handoffOwner').value;
+  return data.filter(r=>r.state!=='Resolved' && (!owner || r.owner===owner)).sort((a,b)=>a.owner.localeCompare(b.owner)||a.id.localeCompare(b.id));
 }
 function latestUpdate(record){
   const event=record.events.at(-1);
   return event?.detail||event?.kind||'No update recorded';
 }
+byId('handoffOwner').onchange=render;
 byId('downloadHandoff').onclick=()=>{
   const stamp=new Date().toISOString();
   const lines=['# Shift handoff','',live?'Connected workspace':'Browser-local demo',stamp,''];

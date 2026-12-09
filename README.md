@@ -1,5 +1,7 @@
 # RelayDesk
 
+In **Shift handoff**, select a briefing owner to narrow the open incidents and the downloaded Markdown to that operator. The same filter works against the browser fixture and the authenticated API.
+
 **Incident operations and shift handoff for a service team.** Follow a checkout incident from its first signal through mitigation, record an operator decision, then hand the next shift a briefing with the latest context.
 
 [Open the interactive desk](https://mohamadmirzaei79.github.io/RelayDesk/) · [Incident API](api.py) · [Deployment chart](chart) · [Cross-service test](test_gateway.mjs)
